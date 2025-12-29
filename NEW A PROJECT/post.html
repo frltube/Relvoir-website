@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Posts</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font-family:Inter,Arial;background:#f6f7fb;color:#111}
+.header{background:#111827;color:white;padding:12px 18px;display:flex;align-items:center;position:sticky;top:0;z-index:100;box-shadow:0 6px 18px rgba(0,0,0,.08)}
+.container{max-width:1000px;margin:18px auto;padding:12px} 
+.uploader{background:white;padding:12px;border-radius:12px;margin-bottom:14px;display:flex;gap:12px;align-items:flex-start}
+.preview{width:180px;height:120px;background:#f3f4f6;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.preview img, .preview video{width:100%;height:100%;object-fit:cover}
+.form{flex:1;display:flex;flex-direction:column;gap:8px}
+.input{padding:10px;border:1px solid #e6e9ef;border-radius:8px}
+.btn{padding:10px 12px;border-radius:8px;border:none;background:#2563eb;color:white;cursor:pointer}
+.btn.danger{background:#e74c3c}
+.feed{display:flex;flex-direction:column;gap:16px}
+.card{background:white;border-radius:10px;padding:12px;box-shadow:0 6px 18px rgba(0,0,0,.06);position:relative;width:100%;max-width:900px;margin:0 auto}
+.card .meta{display:flex;align-items:center;gap:8px;font-size:12px;color:#666;margin-bottom:8px}
+.card .media{width:100%;max-height:360px;overflow:hidden;border-radius:8px}
+.card .media img,.card .media video{width:100%;height:auto;display:block;object-fit:cover}
+.menu-btn{position:absolute;top:10px;right:10px;background:transparent;border:none;font-size:20px;cursor:pointer;padding:6px;border-radius:6px}
+.menu{position:absolute;top:40px;right:10px;background:white;border:1px solid #eee;padding:6px;border-radius:8px;box-shadow:0 10px 20px rgba(0,0,0,.08);display:none;z-index:10}
+.menu.show{display:block}
+.menu button{display:block;background:transparent;border:none;padding:6px 8px;text-align:left;width:100%;cursor:pointer}
+.like-row{display:flex;align-items:center;gap:8px;margin-top:8px}
+.like-btn{background:transparent;border:none;cursor:pointer;font-weight:600;color:#2563eb}
+.likes-count{font-size:13px;color:#666}
+@media (min-width:900px){
+  .feed{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:20px}
+  .card{width:48%;max-width:520px}
+  .card .media{max-height:320px}
+}
+@media (max-width:900px){.card .media{max-height:480px}}
+@media (max-width:420px){.card .media{max-height:320px}}
+</style>
+</head>
+<body>
+<header class="header">
+  <div style="font-weight:700">Posts (Moved)</div>
+  <div style="margin-left:auto"><a href="index.html" style="color:inherit;text-decoration:none">Home</a></div>
+</header>
+<script>setTimeout(()=>{location.href='community.html'},1500)</script>
+<div style="max-width:1000px;margin:20px auto;padding:12px;background:#fff;border-radius:8px;text-align:center">Halaman ini telah dipindahkan ke <a href="community.html">Community</a>. Mengalihkan…</div>
+
+<div class="container">
+  <div class="uploader" role="region" aria-label="Buat Postingan">
+    <div class="preview" id="preview">Preview</div>
+    <div class="form">
+      <input id="fileInput" type="file" accept="image/*,video/*" class="input">
+      <input id="caption" class="input" placeholder="Caption...">
+      <div style="display:flex;gap:8px">
+        <button id="postBtn" class="btn">Posting</button>
+        <button id="clearBtn" class="btn" style="background:#95a5a6">Clear</button>
+      </div>
+      <div id="uNote" class="small" style="font-size:13px;color:#666">Login diperlukan untuk memposting. File disimpan di browser (atau server jika ditambahkan).</div>
+    </div>
+  </div>
+
+  <div>
+    <h3>Feed</h3>
+    <div id="feed" class="feed"></div>
+  </div>
+</div>
+
+<script>
+if(localStorage.getItem('login') !== 'true'){
+  // allow viewing but disable uploader
+  document.getElementById('fileInput').disabled = true
+  document.getElementById('caption').disabled = true
+  document.getElementById('postBtn').disabled = true
+  document.getElementById('uNote').innerHTML = 'Silakan <a href="login.html">login</a> untuk memposting.'
+}
+
+const postsKey = 'posts'
+function getPosts(){ return JSON.parse(localStorage.getItem(postsKey) || '[]') }
+function savePosts(p){ localStorage.setItem(postsKey, JSON.stringify(p)); localStorage.setItem('posts_last_update', Date.now()) }
+
+const preview = document.getElementById('preview')
+const fileInput = document.getElementById('fileInput')
+const captionEl = document.getElementById('caption')
+const postBtn = document.getElementById('postBtn')
+const clearBtn = document.getElementById('clearBtn')
+const feed = document.getElementById('feed')
+
+let currentFileData = null
+fileInput.addEventListener('change', ()=>{
+  const f = fileInput.files[0]
+  if(!f) { preview.innerHTML = 'Preview'; currentFileData = null; return }
+  const r = new FileReader()
+  r.onload = ()=>{
+    currentFileData = r.result
+    if(f.type.startsWith('video/')){
+      preview.innerHTML = ''
+      const v = document.createElement('video')
+      v.src = r.result
+      v.controls = true
+      preview.appendChild(v)
+    }else{
+      preview.innerHTML = ''
+      const i = document.createElement('img')
+      i.src = r.result
+      preview.appendChild(i)
+    }
+  }
+  r.readAsDataURL(f)
+})
+
+clearBtn.addEventListener('click', ()=>{ fileInput.value = ''; captionEl.value = ''; preview.innerHTML = 'Preview'; currentFileData = null })
+
+postBtn.addEventListener('click', ()=>{
+  const text = captionEl.value.trim()
+  if(!localStorage.getItem('login') || localStorage.getItem('login') !== 'true') return alert('Silakan login terlebih dahulu')
+  if(!currentFileData) return alert('Pilih file gambar atau video')
+  const user = localStorage.getItem('name') || 'Guest'
+  const type = currentFileData.startsWith('data:video') ? 'video' : 'image'
+  const post = { id: Date.now(), user, ts: Date.now(), type, src: currentFileData, caption: text, likes: [] }
+  const posts = getPosts()
+  posts.push(post)
+  savePosts(posts)
+  // notify other tabs
+  localStorage.setItem('posts_last_update', Date.now())
+  captionEl.value = ''
+  fileInput.value = ''
+  preview.innerHTML = 'Preview'
+  currentFileData = null
+  alert('Posting berhasil')
+  renderFeed()
+})
+
+function toggleLike(id){
+  if(!localStorage.getItem('login')) return alert('Silakan login untuk memberi like')
+  const posts = getPosts()
+  const idx = posts.findIndex(x => String(x.id) === String(id))
+  if(idx === -1) return
+  const name = localStorage.getItem('name') || ''
+  posts[idx].likes = posts[idx].likes || []
+  const found = posts[idx].likes.indexOf(name)
+  if(found === -1) posts[idx].likes.push(name)
+  else posts[idx].likes.splice(found,1)
+  savePosts(posts)
+  localStorage.setItem('posts_last_update', Date.now())
+}
+
+function renderFeed(){
+  const posts = getPosts().slice().sort((a,b)=>b.ts - a.ts)
+  feed.innerHTML = ''
+  if(posts.length === 0){ feed.innerHTML = '<p class="small muted">Belum ada postingan.</p>'; return }
+  posts.forEach(p=>{
+    const c = document.createElement('div')
+    c.className = 'card'
+
+    // header
+    const header = document.createElement('div')
+    header.className = 'meta'
+    header.innerHTML = `<a href="profile.html?user=${encodeURIComponent(p.user)}" style="text-decoration:none;color:inherit"><strong>${p.user}</strong></a> • <span style="color:#666;font-size:12px">${new Date(p.ts).toLocaleString()}</span>`
+
+    // menu (three dots)
+    const menuBtn = document.createElement('button')
+    menuBtn.className = 'menu-btn'
+    menuBtn.innerText = '⋯'
+    const menu = document.createElement('div')
+    menu.className = 'menu'
+
+    const loggedName = localStorage.getItem('name') || ''
+    if(loggedName === p.user || localStorage.getItem('role') === 'admin'){
+      const edit = document.createElement('button')
+      edit.textContent = 'Edit'
+      edit.onclick = ()=>{ editPost(p.id); menu.classList.remove('show') }
+      const del = document.createElement('button')
+      del.textContent = 'Delete'
+      del.style.color = '#e74c3c'
+      del.onclick = ()=>{ if(!confirm('Hapus postingan ini?')) return; deletePost(p.id); menu.classList.remove('show') }
+      menu.appendChild(edit)
+      menu.appendChild(del)
+    }else{
+      const report = document.createElement('button')
+      report.textContent = 'Report'
+      report.onclick = ()=>{ alert('Terima kasih, laporan dikirim'); menu.classList.remove('show') }
+      menu.appendChild(report)
+    }
+
+    menuBtn.addEventListener('click', (e)=>{ e.stopPropagation(); menu.classList.toggle('show') })
+
+    // media
+    const mediaWrap = document.createElement('div')
+    mediaWrap.className = 'media'
+    if(p.type === 'video'){
+      const v = document.createElement('video')
+      v.src = p.src
+      v.controls = true
+      v.style.width = '100%'
+      v.style.borderRadius = '8px'
+      mediaWrap.appendChild(v)
+    }else{
+      const i = document.createElement('img')
+      i.src = p.src
+      i.style.width = '100%'
+      i.style.borderRadius = '8px'
+      mediaWrap.appendChild(i)
+    }
+
+    const cap = document.createElement('div')
+    cap.className = 'caption'
+    cap.innerText = p.caption || ''
+
+    // likes
+    const likeRow = document.createElement('div')
+    likeRow.className = 'like-row'
+    const likeBtn = document.createElement('button')
+    likeBtn.className = 'like-btn'
+    const likes = p.likes || []
+    const isLiked = likes.includes(loggedName)
+    likeBtn.innerText = isLiked ? '❤️ Liked' : '🤍 Like'
+    likeBtn.onclick = ()=>{ toggleLike(p.id); renderFeed() }
+    const likesCount = document.createElement('span')
+    likesCount.className = 'likes-count'
+    likesCount.innerText = `${likes.length} Likes`
+    likeRow.appendChild(likeBtn)
+    likeRow.appendChild(likesCount)
+
+    c.appendChild(header)
+    c.appendChild(menuBtn)
+    c.appendChild(menu)
+    c.appendChild(mediaWrap)
+    c.appendChild(cap)
+    c.appendChild(likeRow)
+    feed.appendChild(c)
+  })
+
+  // click outside to close menus
+  document.addEventListener('click', ()=>{
+    document.querySelectorAll('.menu.show').forEach(m=>m.classList.remove('show'))
+  })
+}
+
+function editPost(id){
+  const posts = getPosts()
+  const idx = posts.findIndex(x=>String(x.id) === String(id))
+  if(idx === -1) return alert('Posting tidak ditemukan')
+  const p = posts[idx]
+  const logged = localStorage.getItem('name') || ''
+  if(p.user !== logged && localStorage.getItem('role') !== 'admin') return alert('Tidak punya akses untuk mengedit ini')
+  const newCap = prompt('Edit caption', p.caption || '')
+  if(newCap === null) return
+  p.caption = newCap
+  // optional: allow replace media
+  if(confirm('Apakah ingin mengganti berkas media?')){
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = 'image/*,video/*'
+    input.onchange = (e)=>{
+      const f = e.target.files[0]
+      if(!f) return
+      const r = new FileReader()
+      r.onload = ()=>{
+        p.src = r.result
+        p.type = r.result.startsWith('data:video') ? 'video' : 'image'
+        posts[idx] = p
+        savePosts(posts)
+        renderFeed()
+      }
+      r.readAsDataURL(f)
+    }
+    input.click()
+  }else{
+    posts[idx] = p
+    savePosts(posts)
+    renderFeed()
+  }
+}
+
+function deletePost(id){
+  let posts = getPosts()
+  const idx = posts.findIndex(x=>String(x.id) === String(id))
+  if(idx === -1) return
+  const p = posts[idx]
+  const logged = localStorage.getItem('name') || ''
+  if(p.user !== logged && localStorage.getItem('role') !== 'admin') return alert('Tidak punya akses untuk menghapus ini')
+  posts.splice(idx,1)
+  savePosts(posts)
+  renderFeed()
+  // if viewing profile update
+  if(typeof renderUserPosts === 'function') renderUserPosts()
+}
+
+// listen for updates in other tabs
+window.addEventListener('storage', (e)=>{ if(e.key === postsKey || e.key === 'posts_last_update') renderFeed() })
+
+// initial render
+renderFeed()
+</script>
+</body>
+</html>

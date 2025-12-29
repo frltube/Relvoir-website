@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Login</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Inter,Arial;
+  height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  background:
+    linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.45)),
+    url("gambar/download (20).jpeg");
+  background-size:cover;
+  background-position:center;
+}
+
+.wrapper{
+  width:900px;
+  height:520px;
+  background:white;
+  border-radius:20px;
+  box-shadow:0 30px 60px rgba(0,0,0,.35);
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  overflow:hidden;
+}
+
+.left{
+  background:
+    linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.45)),
+    url("gambar/download (21).jpeg");
+  background-size:cover;
+  background-position:center;
+  padding:30px;
+  color:white;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+}
+
+.left .logo{width:84px;height:84px;border-radius:50%;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;font-size:40px;border:2px solid rgba(255,255,255,.12)}
+.left p{font-size:18px;max-width:300px}
+
+.right{
+  padding:50px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  position:relative;
+}
+
+.right-header h2{color:inherit}
+.signup-top{background:#10b981;border-radius:8px}
+
+.right h2{margin:0 0 10px}
+.right p{color:#555;margin-bottom:20px}
+
+.roles{
+  display:flex;
+  gap:10px;
+  margin-bottom:15px;
+}
+.roles button{
+  flex:1;
+  padding:0 12px;
+  height:44px;
+  min-height:44px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border:none;
+  border-radius:10px;
+  cursor:pointer;
+  background:#e5e7eb;
+  font-weight:600;
+  line-height:1;
+  transition:background .15s, transform .08s;
+}
+.roles button:active{ transform: translateY(1px); }
+.roles .active{
+  background:#4f46e5;
+  color:white;
+}
+
+#adminForm,
+#memberForm{
+  display:none;
+}
+
+/* helper to hide elements via class toggles */
+.hidden{display:none !important}
+
+.note{
+  font-size:14px;
+  color:#555;
+  margin-bottom:10px;
+  line-height:1.5;
+}
+
+input{
+  width:100%;
+  padding:12px;
+  margin-top:10px;
+  border-radius:10px;
+  border:1px solid #ddd;
+  font-size:14px;
+}
+
+/* member section scrollable helpers */
+.ms-section{transition:max-height .2s ease,opacity .2s;overflow:hidden}
+.ms-section.collapsed{max-height:0;opacity:0;padding:0;margin:0}
+.ms-section.expanded{max-height:400px;opacity:1;padding:8px 0}
+
+.login-btn{
+  margin-top:15px;
+  padding:12px;
+  border:none;
+  border-radius:10px;
+  background:#4f46e5;
+  color:white;
+  font-size:15px;
+  cursor:pointer;
+}
+
+.error{
+  margin-top:10px;
+  color:#dc2626;
+  display:none;  min-height:20px;
+}
+
+/* Responsive tweaks: stack on small screens and center the white card */
+@media (max-width:900px){
+  .wrapper{width:92vw;height:auto;grid-template-columns:1fr;gap:0;padding:18px 0;border-radius:18px}
+  .left{height:220px;border-bottom-left-radius:0;border-bottom-right-radius:0}
+  .right{padding:28px}
+  .form-wrap{max-width:100%;align-items:center}
+  .form-wrap input{font-size:15px}
+  .signin-btn{padding:14px}
+}
+
+@media (max-width:420px){
+  .left{height:160px}
+  .form-wrap h1{font-size:22px}
+  .form-wrap input{padding:12px}}
+</style>
+</head>
+
+<body>
+
+<div class="wrapper">
+
+  <div class="left">
+    <!-- left background kept unchanged per requirement -->
+  </div>
+
+  <div class="right">
+    <div class="form-wrap" style="display:flex;flex-direction:column;justify-content:center;align-items:flex-start;max-width:420px;width:100%">
+
+      <div style="width:100%;margin-bottom:18px">
+        <h1 style="margin:0;font-size:28px;line-height:1.05">Hello !<br><span style="font-weight:600">Welcome Back</span></h1>
+      </div>
+
+      <div style="width:100%">
+        <input id="username" type="text" placeholder="Username">
+        <input id="password" type="password" placeholder="Password" style="margin-top:12px">
+        <div style="display:flex;justify-content:flex-end;margin-top:6px"><a href="#" style="color:#555;font-size:13px;text-decoration:none">Recover Password?</a></div>
+
+        <button id="loginBtn" class="signin-btn" style="background:#000;color:#fff;margin-top:16px;padding:12px;font-weight:700">Sign in</button>
+
+        <!-- social sign-ins removed -->
+
+        <p style="color:#555;font-size:13px;margin-top:12px">Don't have an account ? <a href="#" id="createAccountLink" style="font-weight:700;color:#000;text-decoration:none">Create Account</a></p>
+
+        <!-- Inline register form (hidden by default) -->
+        <div id="registerForm" class="hidden" style="margin-top:12px">
+          <input id="reg_user" placeholder="Pilih Username" required>
+          <input id="reg_pass" type="password" placeholder="Password" style="margin-top:8px" required>
+          <input id="reg_pass2" type="password" placeholder="Konfirmasi Password" style="margin-top:8px" required>
+          <div style="display:flex;gap:8px;margin-top:10px">
+            <button id="registerBtn" class="signin-btn" style="background:#000;color:#fff">Daftar</button>
+            <button id="registerBack" class="login-btn" style="background:#95a5a6;color:#fff">Back</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="error" id="err"></div>
+  </div>
+
+</div>
+
+<script>
+// simplified safe element references
+const err = document.getElementById('err')
+
+// users storage init + ensure admin exists
+const usersKey = 'users'
+let users = JSON.parse(localStorage.getItem(usersKey) || '[]')
+if(!users.find(x=>x.username === 'R elvoir')){
+  users.push({ username: 'R elvoir', password: 'nakama', avatar: null, role: 'admin' })
+  localStorage.setItem(usersKey, JSON.stringify(users))
+}
+
+// Single login handler: username + password check against users
+const loginBtn = document.getElementById('loginBtn')
+if(loginBtn){
+  loginBtn.addEventListener('click', ()=>{
+    const u = (document.getElementById('username')||{}).value.trim()
+    const p = (document.getElementById('password')||{}).value
+
+    if(!u || !p){
+      if(err){ err.innerText = 'Isi username dan password'; err.style.display = 'block' }
+      return
+    }
+
+    users = JSON.parse(localStorage.getItem(usersKey) || '[]')
+    const found = users.find(x=>x.username === u && x.password === p)
+
+    if(found){
+      localStorage.setItem('login','true')
+      localStorage.setItem('role', found.role || 'member')
+      localStorage.setItem('name', found.username)
+      location.href = 'index.html'
+      return
+    }
+
+    // fallback explicit admin creds (should exist in users anyway)
+    if(u === 'R elvoir' && p === 'nakama'){
+      localStorage.setItem('login','true')
+      localStorage.setItem('role','admin')
+      localStorage.setItem('name','R elvoir')
+      location.href = 'index.html'
+      return
+    }
+
+    if(err){ err.innerText = 'Username atau password salah'; err.style.display = 'block' }
+  })
+}
+
+// Register flow (Create Account link)
+const createAccountLink = document.getElementById('createAccountLink')
+const registerForm = document.getElementById('registerForm')
+const registerBtn = document.getElementById('registerBtn')
+const registerBack = document.getElementById('registerBack')
+
+if(createAccountLink){
+  createAccountLink.addEventListener('click', (e)=>{
+    e.preventDefault()
+    // show register form, hide error and main login inputs
+    if(registerForm) registerForm.classList.remove('hidden')
+    if(err){ err.innerText=''; err.style.display='none' }
+    // hide login inputs to avoid confusion
+    document.getElementById('username').style.display = 'none'
+    document.getElementById('password').style.display = 'none'
+    document.getElementById('loginBtn').style.display = 'none'
+  })
+}
+
+if(registerBack){
+  registerBack.addEventListener('click', ()=>{
+    if(registerForm) registerForm.classList.add('hidden')
+    document.getElementById('username').style.display = ''
+    document.getElementById('password').style.display = ''
+    document.getElementById('loginBtn').style.display = ''
+  })
+}
+
+if(registerBtn){
+  registerBtn.addEventListener('click', ()=>{
+    const u = (document.getElementById('reg_user')||{}).value.trim()
+    const p = (document.getElementById('reg_pass')||{}).value
+    const p2 = (document.getElementById('reg_pass2')||{}).value
+    if(!u || !p) return alert('Isi username dan password')
+    if(p !== p2) return alert('Password tidak cocok')
+
+    users = JSON.parse(localStorage.getItem(usersKey) || '[]')
+    if(users.some(x=>x.username === u)) return alert('Username sudah dipakai')
+
+    users.push({ username: u, password: p, avatar: null, role: 'member' })
+    localStorage.setItem(usersKey, JSON.stringify(users))
+
+    // auto-login as member after register
+    localStorage.setItem('login','true')
+    localStorage.setItem('role','member')
+    localStorage.setItem('name', u)
+    location.href = 'index.html'
+  })
+}
+
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Public Chat</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#f6f8fb;--card:#fff;--primary:#2563eb;--muted:#667085}
+body{margin:0;font-family:Inter,Arial;background:var(--bg);color:#111}
+.header{background:#111827;color:white;padding:12px 18px;display:flex;align-items:center;gap:12px}
+.header .title{font-weight:700}
+.container{max-width:920px;margin:20px auto;padding:12px}
+.chat-wrap{display:grid;grid-template-columns:1fr 320px;gap:18px}
+.chat-panel{background:var(--card);border-radius:12px;display:flex;flex-direction:column;height:70vh;overflow:hidden}
+.chat-header{padding:12px;border-bottom:1px solid #eef2ff;display:flex;align-items:center;justify-content:space-between}
+.chat-body{flex:1;padding:12px;overflow:auto;background:#f8fafc}
+.msg{display:flex;gap:8px;margin-bottom:10px;align-items:flex-end}
+.msg.me{justify-content:flex-end}
+.bubble{max-width:70%;padding:8px 12px;border-radius:12px;background:#eef2ff}
+.msg.me .bubble{background:var(--primary);color:#fff}
+.meta{font-size:11px;color:var(--muted);margin-top:6px}
+.chat-footer{padding:12px;border-top:1px solid #eef2ff;display:flex;gap:8px}
+.input{flex:1;padding:10px;border-radius:10px;border:1px solid #e6e9ef}
+.send{background:var(--primary);color:white;padding:10px 12px;border-radius:10px;border:none;cursor:pointer}
+.side{display:flex;flex-direction:column;gap:12px}
+.side .card{background:var(--card);padding:12px;border-radius:12px}
+.login-note{background:#fffbeb;border:1px solid #f5e1a8;padding:10px;border-radius:8px;color:#7c5200}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+@media (max-width:900px){.chat-wrap{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="header">
+  <div class="title">Public Chat</div>
+  <div style="margin-left:auto"><a href="index.html" style="color:inherit;text-decoration:none">Back to Home</a></div>
+</header>
+
+<div class="container">
+  <div class="chat-wrap">
+    <div class="chat-panel" role="region" aria-label="Public Chat">
+      <div class="chat-header">
+        <div>
+          <strong>Public Chat</strong>
+          <div class="small muted">Real-time chat (publik)</div>
+        </div>
+        <div id="meInfo" class="small muted"></div>
+      </div>
+      <div id="messages" class="chat-body" aria-live="polite"></div>
+      <div class="chat-footer">
+        <input id="msgInput" class="input" placeholder="Ketik pesan..." aria-label="Tulis pesan">
+        <button id="sendBtn" class="send">Kirim</button>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card small">
+        <strong>Petunjuk</strong>
+        <p class="small muted">Chat ini bersifat publik. Login diperlukan untuk mengirim pesan. Semua pesan disimpan di layanan realtime (Firebase) jika dikonfigurasi; jika tidak, halaman akan menggunakan penyimpanan lokal sebagai fallback.</p>
+      </div>
+      <div id="statusCard" class="card small"></div>
+      <div class="card small"><strong>Informasi</strong><p class="small muted">Harap tidak mengirim konten yang melanggar aturan.</p></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Small utility
+function elt(name, props={}, ...children){ const el = document.createElement(name); for(const k in props) el.setAttribute(k, props[k]); children.forEach(c=> typeof c === 'string' ? el.appendChild(document.createTextNode(c)) : el.appendChild(c)); return el }
+function escapeHTML(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') }
+
+const messagesEl = document.getElementById('messages')
+const input = document.getElementById('msgInput')
+const sendBtn = document.getElementById('sendBtn')
+const statusCard = document.getElementById('statusCard')
+const meInfo = document.getElementById('meInfo')
+
+const name = localStorage.getItem('name') || ''
+const loggedIn = localStorage.getItem('login') === 'true'
+if(loggedIn){ meInfo.innerText = `Logged in as ${name}` } else { meInfo.innerHTML = `<a href=\"login.html\">Masuk untuk mengirim pesan</a>` }
+
+// FIREBASE CONFIG: add your firebase config here to enable public realtime chat
+// Example:
+// const FIREBASE_CONFIG = { apiKey: "...", authDomain: "...", databaseURL: "...", projectId: "...", storageBucket: "...", messagingSenderId: "...", appId: "..." }
+const FIREBASE_CONFIG = null // <-- replace null with your config object to enable Firebase
+
+let useFirebase = false
+let firebaseDBRef = null
+let localFallbackKey = 'chat_messages_public'
+
+function appendMessage(m){
+  const wrapper = document.createElement('div')
+  wrapper.className = 'msg ' + ((m.user === name) ? 'me' : '')
+  const bubble = document.createElement('div')
+  bubble.className = 'bubble'
+  bubble.innerHTML = `<strong>${escapeHTML(m.user || 'Guest')}</strong><div style=\"margin-top:6px\">${escapeHTML(m.text)}</div><div class=\"meta\">${new Date(m.ts).toLocaleString()}</div>`
+  wrapper.appendChild(bubble)
+  messagesEl.appendChild(wrapper)
+  messagesEl.scrollTop = messagesEl.scrollHeight
+}
+
+// LOCAL fallback
+function getLocalMessages(){ return JSON.parse(localStorage.getItem(localFallbackKey) || '[]') }
+function pushLocalMessage(msg){ const arr = getLocalMessages(); arr.push(msg); localStorage.setItem(localFallbackKey, JSON.stringify(arr)); localStorage.setItem('chat_unread', String(Number(localStorage.getItem('chat_unread')||'0') + 1)) }
+
+// Init local messages render
+function renderLocal(){ const arr = getLocalMessages(); messagesEl.innerHTML = ''; if(arr.length===0) messagesEl.innerHTML = '<div class="small muted">Belum ada pesan. Jadilah yang pertama.</div>'; else arr.forEach(appendMessage) }
+
+// Try to initialize Firebase (if config provided)
+function initFirebase(){
+  if(!FIREBASE_CONFIG) return false
+  // load scripts dynamically if firebase not present
+  if(!window.firebase){
+    const s1 = document.createElement('script'); s1.src = 'https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js'; s1.onload = ()=>{
+      const s2 = document.createElement('script'); s2.src = 'https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js'; s2.onload = connectFirebase
+      document.head.appendChild(s2)
+    }
+    document.head.appendChild(s1)
+  } else {
+    connectFirebase()
+  }
+  return true
+}
+
+function connectFirebase(){
+  try{
+    if(!firebase.apps || !firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG)
+    const db = firebase.database()
+    firebaseDBRef = db.ref('public_chat/messages')
+    statusCard.innerHTML = '<strong>Connected</strong><div class="muted">Realtime via Firebase</div>'
+
+    // initial load: get last 200 messages
+    firebaseDBRef.limitToLast(200).once('value', snap=>{
+      messagesEl.innerHTML = ''
+      snap.forEach(child=> appendMessage(child.val()))
+    })
+
+    // listen for new messages
+    firebaseDBRef.limitToLast(1).on('child_added', (snap)=>{
+      const m = snap.val()
+      appendMessage(m)
+      // set unread for other tabs/pages
+      if(document.visibilityState !== 'visible'){
+        localStorage.setItem('chat_unread', String(Number(localStorage.getItem('chat_unread')||'0') + 1))
+      }
+    })
+
+    useFirebase = true
+  }catch(err){
+    statusCard.innerHTML = '<strong>Firebase init failed</strong><div class="muted">Falling back to local storage</div>'
+    useFirebase = false
+    renderLocal()
+  }
+}
+
+// send message
+function send(){
+  const text = input.value.trim()
+  if(!text) return
+  if(!loggedIn) return alert('Silakan login untuk mengirim pesan')
+  const msg = { user: name, text, ts: Date.now() }
+  if(useFirebase && firebaseDBRef){
+    firebaseDBRef.push(msg)
+  }else{
+    pushLocalMessage(msg)
+    appendMessage(msg)
+  }
+  input.value = ''
+}
+
+// wire events
+sendBtn.addEventListener('click', send)
+input.addEventListener('keydown', e=>{ if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); send() } })
+
+// storage listener for local fallback and unread updates
+window.addEventListener('storage', (e)=>{
+  if(e.key === localFallbackKey){ renderLocal() }
+  if(e.key === 'chat_unread'){ /* nothing here - index uses this */ }
+})
+
+// initialization
+if(FIREBASE_CONFIG){ initFirebase() } else { statusCard.innerHTML = '<strong>Disconnected</strong><div class="muted">No Firebase configured — using local fallback</div>'; renderLocal() }
+
+// when user is on page, reset unread
+localStorage.setItem('chat_unread','0')
+
+</script>
+</body>
+</html>
