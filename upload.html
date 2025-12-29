@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Upload</title>
+<style>
+body{margin:0;font-family:Arial;background:#f5f5f5}
+header{background:#2c3e50;color:white;padding:15px}
+main{
+  max-width:700px;margin:30px auto;
+  background:white;padding:20px;border-radius:12px
+}
+input,textarea,select,button{
+  width:100%;margin-top:10px;padding:10px
+}
+.versions{
+  border:1px solid #ddd;
+  border-radius:10px;
+  padding:10px;
+  max-height:300px;
+  overflow:auto;
+}
+.group{margin-bottom:10px}
+.group h4{margin:10px 0}
+label{
+  display:inline-block;
+  background:#ecf0f1;
+  padding:5px 10px;
+  border-radius:20px;
+  margin:4px;
+  cursor:pointer;
+}
+input[type=checkbox]{display:none}
+input[type=checkbox]:checked + span{
+  background:#2ecc71;
+  color:white;
+}
+</style>
+</head>
+<body>
+
+<script>
+if(localStorage.getItem("login")!=="true" || localStorage.getItem("role")!=="admin"){
+  location.href="index.html"
+}
+</script>
+
+<header>
+  <button onclick="location.href='index.html'">🏠 Home</button>
+</header>
+
+<main>
+<h3>Upload Resource</h3>
+
+<form onsubmit="upload(event)">
+  <input id="title" placeholder="Judul" required>
+
+  <select id="category">
+    <option>Mod</option>
+    <option>Shader</option>
+    <option>Resource Pack</option>
+  </select>
+
+  <textarea id="desc" placeholder="Deskripsi"></textarea>
+
+  <select id="platform">
+    <option>Java</option>
+    <option>Bedrock</option>
+    <option>Java & Bedrock</option>
+  </select>
+
+  <h4>Minecraft Version</h4>
+  <div class="versions" id="versions"></div>
+
+  <input type="file" id="img" required>
+  <input id="link" placeholder="Link Download">
+  <button>Submit</button>
+</form>
+</main>
+
+<script>
+const versionData = {
+ "1.21.x":["1.21.0","1.21.1"]
+}
+
+const box=document.getElementById("versions")
+Object.keys(versionData).forEach(group=>{
+  box.innerHTML+=`<div class="group"><h4>${group}</h4>${
+    versionData[group].map(v=>`
+      <label>
+        <input type="checkbox" value="${v}">
+        <span>${v}</span>
+      </label>
+    `).join("")
+  }</div>`
+})
+
+function upload(e){
+  e.preventDefault()
+
+  const selected=[...document.querySelectorAll("input[type=checkbox]:checked")].map(v=>v.value)
+  if(selected.length===0){
+    alert("Pilih minimal 1 versi")
+    return
+  }
+
+  const reader=new FileReader()
+  reader.onload=()=>{
+    const data=JSON.parse(localStorage.getItem("resources")||"[]")
+
+    data.push({
+      id: Date.now(),              // ✅ FIX UTAMA
+      title: title.value,
+      category: category.value,
+      desc: desc.value,            // ✅ SAMA DENGAN detail.html
+      platform: platform.value,
+      versions: selected,
+      image: reader.result,
+      link: link.value
+    })
+
+    localStorage.setItem("resources",JSON.stringify(data))
+    location.href="index.html"
+  }
+  reader.readAsDataURL(img.files[0])
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Profile</title>
+<style>
+body{margin:0;font-family:Arial;background:#f5f5f5}
+.container{max-width:700px;margin:40px auto;background:white;padding:20px;border-radius:12px}
+.header{display:flex;align-items:center;gap:16px}
+.avatar{width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid #ddd}
+.username{font-size:22px;font-weight:700}
+.role{color:#666}
+.controls{margin-top:20px;display:flex;gap:10px}
+button{padding:8px 12px;border-radius:8px;border:none;cursor:pointer}
+.save{background:#27ae60;color:white}
+.back{background:#95a5a6;color:white}
+</style>
+</head>
+<body>
+<script>
+if(localStorage.getItem("login")!=="true"){
+  location.href="login.html"
+}
+</script>
+
+<div class="container">
+  <div class="header">
+    <img id="avatarImg" class="avatar" src="" alt="avatar">
+    <div>
+      <div class="username" id="nameEl"></div>
+      <div class="role" id="roleEl"></div>
+    </div>
+  </div>
+
+  <div style="margin-top:18px">
+    <label for="avatarInput">Ubah foto profil</label>
+    <input id="avatarInput" type="file" accept="image/*">
+  </div>
+
+  <div class="controls">
+    <button class="save" id="saveBtn">Simpan Foto</button>
+    <button class="back" onclick="location.href='index.html'">Kembali</button>
+    <button style="background:#e74c3c;color:white;margin-left:auto" onclick="logout()">Logout</button>
+  </div>
+
+  <!-- ADMIN: member management -->
+  <div id="adminPanel" style="margin-top:20px;display:none">
+    <h3>Account Member</h3>
+    <div id="memberList"></div>
+  </div>
+</div>
+
+<script>
+const nameEl = document.getElementById('nameEl')
+const roleEl = document.getElementById('roleEl')
+const avatarImg = document.getElementById('avatarImg')
+const avatarInput = document.getElementById('avatarInput')
+const saveBtn = document.getElementById('saveBtn')
+const adminPanel = document.getElementById('adminPanel')
+const memberList = document.getElementById('memberList')
+
+const params = new URLSearchParams(location.search)
+const currentName = params.get('user') || localStorage.getItem('name') || ''
+const role = localStorage.getItem('role') || ''
+
+// Load users list and find the current user
+const usersKey = 'users'
+let users = JSON.parse(localStorage.getItem(usersKey) || '[]')
+let currentUser = users.find(u=>u.username === currentName)
+
+// If current user not found but role is admin (fallback), ensure admin user exists
+if(!currentUser && role === 'admin'){
+  const adminIdx = users.findIndex(u=>u.username === 'R elvoir')
+  if(adminIdx === -1){
+    users.push({ username: 'R elvoir', password: 'nakama', avatar: null, role: 'admin' })
+    localStorage.setItem(usersKey, JSON.stringify(users))
+    currentUser = users.find(u=>u.username === 'R elvoir')
+  }else{
+    currentUser = users[adminIdx]
+  }
+}
+
+// If still no currentUser, default representation
+if(!currentUser){
+  currentUser = { username: currentName || 'Member', avatar: null, role: role || 'member' }
+}
+
+nameEl.innerText = currentUser.username
+roleEl.innerText = currentUser.role ? currentUser.role.toUpperCase() : ''
+avatarImg.src = currentUser.avatar || 'gambar/wallpaper_login.jpeg'
+
+saveBtn.addEventListener('click', ()=>{
+  const f = avatarInput.files[0]
+  if(!f) return alert('Pilih file dulu')
+  const r = new FileReader()
+  r.onload = ()=>{
+    // update current user's avatar inside users array
+    users = JSON.parse(localStorage.getItem(usersKey) || '[]')
+    const idx = users.findIndex(x=>x.username === currentUser.username)
+    if(idx !== -1){
+      users[idx].avatar = r.result
+      localStorage.setItem(usersKey, JSON.stringify(users))
+    }else{
+      // fallback: set currentUser.avatar and persist by adding user
+      currentUser.avatar = r.result
+      users.push(currentUser)
+      localStorage.setItem(usersKey, JSON.stringify(users))
+    }
+    avatarImg.src = r.result
+    alert('Foto profil disimpan')
+    // refresh admin panel list if visible
+    if(role === 'admin') renderMembers()
+  }
+  r.readAsDataURL(f)
+})
+
+function logout(){
+  localStorage.removeItem('login')
+  localStorage.removeItem('role')
+  localStorage.removeItem('name')
+  location.href='login.html'
+}
+
+/* ===== ADMIN: member management ===== */
+function renderMembers(){
+  users = JSON.parse(localStorage.getItem(usersKey) || '[]')
+  const members = users.filter(u=>u.role !== 'admin')
+  if(members.length===0){
+    memberList.innerHTML = '<p>Tidak ada akun member.</p>'
+    return
+  }
+  memberList.innerHTML = ''
+  members.forEach((m)=>{
+    const wrap = document.createElement('div')
+    wrap.style.display = 'flex'
+    wrap.style.alignItems = 'center'
+    wrap.style.justifyContent = 'space-between'
+    wrap.style.gap = '12px'
+    wrap.style.border = '1px solid #eee'
+    wrap.style.padding = '8px'
+    wrap.style.borderRadius = '8px'
+    wrap.style.marginBottom = '8px'
+
+    const info = document.createElement('div')
+    info.style.display = 'flex'
+    info.style.alignItems = 'center'
+    info.style.gap = '12px'
+
+    const img = document.createElement('img')
+    img.src = m.avatar || 'gambar/wallpaper_login.jpeg'
+    img.style.width = '48px'
+    img.style.height = '48px'
+    img.style.objectFit = 'cover'
+    img.style.borderRadius = '8px'
+
+    const txt = document.createElement('div')
+    txt.innerHTML = `<strong>${m.username}</strong><br><small>username: ${m.username} • password: ${m.password}</small>`
+
+    info.appendChild(img)
+    info.appendChild(txt)
+
+    const actions = document.createElement('div')
+    actions.style.display = 'flex'
+    actions.style.gap = '8px'
+
+    const change = document.createElement('button')
+    change.textContent = 'Change Photo'
+    change.style.background = '#2563eb'
+    change.style.color = 'white'
+    change.style.border = 'none'
+    change.style.padding = '6px 10px'
+    change.style.borderRadius = '6px'
+    change.onclick = ()=>{ changeMemberPhoto(m.username) }
+
+    const del = document.createElement('button')
+    del.textContent = 'Delete Account'
+    del.style.background = '#e74c3c'
+    del.style.color = 'white'
+    del.style.border = 'none'
+    del.style.padding = '6px 10px'
+    del.style.borderRadius = '6px'
+    del.onclick = ()=>{
+      if(!confirm('Hapus akun member "' + m.username + '"?')) return
+      deleteMember(m.username)
+    }
+
+    actions.appendChild(change)
+    actions.appendChild(del)
+
+    wrap.appendChild(info)
+    wrap.appendChild(actions)
+    memberList.appendChild(wrap)
+  })
+}
+
+function deleteMember(username){
+  users = JSON.parse(localStorage.getItem(usersKey) || '[]')
+  const idx = users.findIndex(x=>x.username === username)
+  if(idx === -1) return
+  // prevent deleting admin
+  if(users[idx].role === 'admin') return alert('Tidak boleh menghapus akun admin')
+  users.splice(idx,1)
+  localStorage.setItem(usersKey, JSON.stringify(users))
+  renderMembers()
+}
+
+// helper: change member photo by username
+function changeMemberPhoto(username){
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = 'image/*'
+  input.onchange = (e)=>{
+    const f = e.target.files[0]
+    if(!f) return
+    const r = new FileReader()
+    r.onload = ()=>{
+      users = JSON.parse(localStorage.getItem(usersKey) || '[]')
+      const idx = users.findIndex(x=>x.username === username)
+      if(idx !== -1){
+        users[idx].avatar = r.result
+        localStorage.setItem(usersKey, JSON.stringify(users))
+        renderMembers()
+      }
+      // if editing current user, update avatar display
+      if(currentUser && currentUser.username === username){
+        avatarImg.src = r.result
+      }
+    }
+    r.readAsDataURL(f)
+  }
+  input.click()
+}
+
+/* ===== Posts integration (used in profile) ===== */
+const postsKey = 'posts'
+function getPosts(){ return JSON.parse(localStorage.getItem(postsKey) || '[]') }
+function savePosts(p){ localStorage.setItem(postsKey, JSON.stringify(p)) }
+
+function renderUserPosts(){
+  const container = document.getElementById('userPosts')
+  if(!container) return
+  const posts = getPosts().filter(x=>x.user === currentUser.username).sort((a,b)=>b.ts - a.ts)
+  if(posts.length === 0){ container.innerHTML = '<p>Tidak ada postingan.</p>'; return }
+  container.innerHTML = ''
+  posts.forEach(p=>{
+    const wrap = document.createElement('div')
+    wrap.style.display = 'block'
+    wrap.style.border = '1px solid #eee'
+    wrap.style.padding = '8px'
+    wrap.style.borderRadius = '8px'
+    wrap.style.marginBottom = '8px'
+    wrap.style.position = 'relative'
+
+    const mediaWrap = document.createElement('div')
+    mediaWrap.style.width = '100%'
+    mediaWrap.style.maxHeight = '480px'
+    mediaWrap.style.overflow = 'hidden'
+    mediaWrap.style.borderRadius = '8px'
+
+    if(p.type === 'video'){
+      const v = document.createElement('video')
+      v.controls = true
+      v.src = p.src
+      v.style.width = '100%'
+      mediaWrap.appendChild(v)
+    }else{
+      const i = document.createElement('img')
+      i.src = p.src
+      i.style.width = '100%'
+      i.style.display = 'block'
+      mediaWrap.appendChild(i)
+    }
+
+    const txt = document.createElement('div')
+    txt.innerHTML = `<strong>${p.user}</strong><div style="font-size:13px;color:#666">${new Date(p.ts).toLocaleString()}</div><div style="margin-top:8px">${p.caption || ''}</div>`
+
+    // menu (three dots)
+    const menuBtn = document.createElement('button')
+    menuBtn.className = 'menu-btn'
+    menuBtn.style.position = 'absolute'
+    menuBtn.style.top = '8px'
+    menuBtn.style.right = '8px'
+    menuBtn.innerText = '⋯'
+
+    const menu = document.createElement('div')
+    menu.className = 'menu'
+    menu.style.top = '36px'
+    menu.style.right = '8px'
+
+    const loggedName = localStorage.getItem('name') || ''
+    if(loggedName === p.user || role === 'admin'){
+      const edit = document.createElement('button')
+      edit.textContent = 'Edit'
+      edit.onclick = ()=>{ editPostProfile(p.id); menu.classList.remove('show') }
+      const del = document.createElement('button')
+      del.textContent = 'Delete'
+      del.style.color = '#e74c3c'
+      del.onclick = ()=>{ if(!confirm('Hapus postingan ini?')) return; deletePost(p.id); renderUserPosts(); menu.classList.remove('show') }
+      menu.appendChild(edit)
+      menu.appendChild(del)
+    }else{
+      const report = document.createElement('button')
+      report.textContent = 'Report'
+      report.onclick = ()=>{ alert('Terima kasih, laporan dikirim'); menu.classList.remove('show') }
+      menu.appendChild(report)
+    }
+
+    menuBtn.addEventListener('click',(e)=>{ e.stopPropagation(); menu.classList.toggle('show') })
+
+    // likes
+    const likeRow = document.createElement('div')
+    likeRow.style.display = 'flex'
+    likeRow.style.alignItems = 'center'
+    likeRow.style.gap = '8px'
+    likeRow.style.marginTop = '8px'
+
+    const likeBtn = document.createElement('button')
+    likeBtn.className = 'like-btn'
+    const likes = p.likes || []
+    const isLiked = likes.includes(localStorage.getItem('name') || '')
+    likeBtn.innerText = isLiked ? '❤️ Liked' : '🤍 Like'
+    likeBtn.onclick = ()=>{ toggleLike(p.id); renderUserPosts(); if(typeof renderFeed === 'function') renderFeed() }
+
+    const likesCount = document.createElement('span')
+    likesCount.className = 'likes-count'
+    likesCount.innerText = `${likes.length} Likes`
+
+    likeRow.appendChild(likeBtn)
+    likeRow.appendChild(likesCount)
+
+    wrap.appendChild(mediaWrap)
+    wrap.appendChild(txt)
+    wrap.appendChild(menuBtn)
+    wrap.appendChild(menu)
+    wrap.appendChild(likeRow)
+    container.appendChild(wrap)
+  })
+
+  document.addEventListener('click', ()=>{ document.querySelectorAll('.menu.show').forEach(m=>m.classList.remove('show')) })
+}
+
+function deletePost(id){
+  let posts = getPosts()
+  const idx = posts.findIndex(x => String(x.id) === String(id))
+  if(idx === -1) return
+  const post = posts[idx]
+  const loggedName = localStorage.getItem('name') || ''
+  if(post.user !== loggedName && role !== 'admin') return alert('Tidak punya akses untuk menghapus postingan ini')
+  posts.splice(idx,1)
+  savePosts(posts)
+  renderUserPosts()
+  if(typeof renderFeed === 'function') renderFeed()
+}
+
+function editPostProfile(id){
+  const caption = prompt('Edit caption')
+  if(caption === null) return
+  let posts = getPosts()
+  const idx = posts.findIndex(x => String(x.id) === String(id))
+  if(idx === -1) return
+  const post = posts[idx]
+  const loggedName = localStorage.getItem('name') || ''
+  if(post.user !== loggedName && role !== 'admin') return alert('Tidak punya akses untuk mengedit postingan ini')
+  post.caption = caption
+  posts[idx] = post
+  savePosts(posts)
+  renderUserPosts()
+  if(typeof renderFeed === 'function') renderFeed()
+}
+
+// show admin panel if role === 'admin'
+if(role === 'admin'){
+  adminPanel.style.display = 'block'
+  renderMembers()
+}
+
+// always render user posts for this profile
+renderUserPosts()
+</script>
+
+</body>
+</html>
